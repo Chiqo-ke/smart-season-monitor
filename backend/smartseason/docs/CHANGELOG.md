@@ -92,6 +92,32 @@ All notable changes to the Smart Season Monitor backend are documented in this f
 
 ---
 
+## [1.0.1] — Frontend Integration
+
+### Frontend Connected
+
+The React frontend has been fully connected to the backend API. All endpoints are now consumed by live UI components.
+
+#### Authentication
+- Login page uses `POST /api/v1/auth/login/` with email-based credentials
+- JWT access token stored in `localStorage` (`ss_access`); refresh token in `ss_refresh`
+- Auto-refresh: expired 401 responses silently retry after calling `POST /api/v1/auth/token/refresh/`
+- Logout calls `POST /api/v1/auth/logout/` to blacklist the refresh token
+- Auth state validated on app load via `GET /api/v1/users/me/`
+
+#### Pages Connected to API
+- **Dashboard (`/`)** — Consumes `GET /api/v1/dashboard/` and `GET /api/v1/fields/`; displays live stats, stage distribution, recent updates, and field overview table
+- **Fields (`/fields`)** — Full CRUD via `GET /api/v1/fields/`, `POST /api/v1/fields/`, `PATCH /api/v1/fields/{id}/`, `POST /api/v1/fields/{id}/assign/`, `POST /api/v1/fields/{id}/update-stage/`; admin-only actions gated by role
+- **Agents (`/agents`)** — Consumes `GET /api/v1/dashboard/agents/` and `GET /api/v1/fields/`; shows assigned field count per agent; `agent` role users are redirected away
+- **Update Log (`/updates`)** — Consumes `GET /api/v1/updates/` with `?page=N` pagination; "Load more" appends results
+
+#### Frontend Stack
+- React 19 + Vite, TanStack Router (file-based), TanStack Query v5, shadcn/ui + Radix UI
+- No axios — native `fetch` wrapper with Bearer header injection
+- Role-based UI: `admin` sees full controls; `agent` sees own assigned fields only
+
+---
+
 ## Versioning
 
 ### Version Format: MAJOR.MINOR.PATCH
