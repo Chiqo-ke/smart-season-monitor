@@ -8,8 +8,14 @@ from rest_framework.response import Response
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminRole
 
-from .models import Field
-from .serializers import AssignFieldSerializer, FieldSerializer, FieldUpdateStageSerializer
+from .models import Field, FieldReport
+from .serializers import (
+    AssignFieldSerializer,
+    FieldReportSerializer,
+    FieldSerializer,
+    FieldUpdateStageSerializer,
+    SubmitReportSerializer,
+)
 from .services import StageTransitionService
 
 
@@ -30,7 +36,7 @@ class FieldViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = Field.objects.select_related("assigned_to", "created_by").prefetch_related("updates")
+        qs = Field.objects.select_related("assigned_to", "created_by").prefetch_related("updates", "reports")
         if user.is_admin:
             return qs.all()
         return qs.filter(assigned_to=user)
@@ -87,5 +93,31 @@ class FieldViewSet(viewsets.ModelViewSet):
 
         return Response(
             FieldUpdateSerializer(update, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["post"], url_path="submit-report", permission_classes=[IsAuthenticated])
+    def submit_report(self, request, pk=None):
+        field = self.get_object()
+
+        # Agents can only report on their own assigned fields
+        if request.user.is_agent and field.assigned_to != request.user:
+            return Response(
+                {"detail": "You can only submit reports for your assigned fields."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = SubmitReportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        report = FieldReport.objects.create(
+            field=field,
+            agent=request.user,
+            rating=serializer.validated_data["rating"],
+            notes=serializer.validated_data.get("notes", ""),
+        )
+
+        return Response(
+            FieldReportSerializer(report, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
         )

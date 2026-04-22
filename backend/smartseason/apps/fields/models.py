@@ -9,6 +9,12 @@ class Stage(models.TextChoices):
     HARVESTED = "harvested", "Harvested"
 
 
+class ReportRating(models.TextChoices):
+    GOOD = "good", "Good"
+    NEEDS_ATTENTION = "needs_attention", "Needs Attention"
+    CRITICAL = "critical", "Critical"
+
+
 class Field(models.Model):
     name = models.CharField(max_length=255)
     crop_type = models.CharField(max_length=100)
@@ -46,3 +52,26 @@ class Field(models.Model):
         from .services import FieldStatusService
 
         return FieldStatusService.compute_status(self)
+
+
+class FieldReport(models.Model):
+    field = models.ForeignKey(
+        "Field",
+        on_delete=models.CASCADE,
+        related_name="reports",
+    )
+    agent = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="field_reports",
+    )
+    rating = models.CharField(max_length=20, choices=ReportRating.choices)
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "fields_fieldreport"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Report({self.field_id}, {self.rating}, {self.created_at:%Y-%m-%d})"

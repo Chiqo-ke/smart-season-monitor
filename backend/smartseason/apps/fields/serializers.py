@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import UserSerializer
 
-from .models import Field
+from .models import Field, FieldReport
 
 
 class FieldSerializer(serializers.ModelSerializer):
@@ -16,6 +16,7 @@ class FieldSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
     created_by = UserSerializer(read_only=True)
+    last_report_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Field
@@ -31,11 +32,16 @@ class FieldSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
             "updated_at",
+            "last_report_at",
         ]
-        read_only_fields = ["id", "stage", "status", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "stage", "status", "created_by", "created_at", "updated_at", "last_report_at"]
 
     def get_status(self, obj):
         return obj.status
+
+    def get_last_report_at(self, obj):
+        latest = obj.reports.order_by("-created_at").first()
+        return latest.created_at.isoformat() if latest else None
 
     def create(self, validated_data):
         validated_data["created_by"] = self.context["request"].user
@@ -49,3 +55,17 @@ class FieldUpdateStageSerializer(serializers.Serializer):
 
 class AssignFieldSerializer(serializers.Serializer):
     agent_id = serializers.IntegerField()
+
+
+class SubmitReportSerializer(serializers.Serializer):
+    rating = serializers.ChoiceField(choices=["good", "needs_attention", "critical"])
+    notes = serializers.CharField(required=False, default="", allow_blank=True)
+
+
+class FieldReportSerializer(serializers.ModelSerializer):
+    agent = UserSerializer(read_only=True)
+
+    class Meta:
+        model = FieldReport
+        fields = ["id", "field_id", "agent", "rating", "notes", "created_at"]
+        read_only_fields = ["id", "field_id", "agent", "created_at"]

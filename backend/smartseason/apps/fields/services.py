@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from .models import Field, Stage
+
+REPORT_OVERDUE_DAYS = 14
 
 
 class FieldStatusService:
@@ -38,6 +40,15 @@ class FieldStatusService:
         latest_update = field.updates.order_by("-created_at").first()
         if latest_update is None and days_since_planting > 14:
             return "at_risk"
+
+        # No condition report in 14 days → at_risk
+        latest_report = field.reports.order_by("-created_at").first()
+        if latest_report is None and days_since_planting > REPORT_OVERDUE_DAYS:
+            return "at_risk"
+        if latest_report is not None:
+            days_since_report = (today - latest_report.created_at.date()).days
+            if days_since_report > REPORT_OVERDUE_DAYS:
+                return "at_risk"
 
         return "active"
 
