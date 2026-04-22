@@ -18,7 +18,11 @@ A full-stack web application for monitoring agricultural fields through the grow
 - **Admins** manage fields and user accounts, and can see everything across the system.
 - **Agents** are assigned to specific fields and can update those fields' crop stages.
 - Fields move through four stages: **Planted → Growing → Ready → Harvested**.
-- The system automatically computes a health **status** (Active, At Risk, or Completed) based on how long a field has been in its current stage — no manual status entry needed.
+- The system automatically computes a health **status** for every field at read-time (never stored in the database):
+  - **Active** — the field is progressing normally through its current stage.
+  - **At Risk** — no field report has been submitted in the last 14 days, signalling the agent may have lost track of the field.
+  - **Completed** — the field has reached the Harvested stage.
+- Field agents submit periodic health reports (rating + optional notes) to keep fields out of At Risk status. Admins can see all fields; agents only see their assigned ones.
 - Every stage change is logged permanently as an audit trail.
 - A dashboard surfaces summary statistics in real time.
 
